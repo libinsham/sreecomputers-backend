@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}Sree Computers{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script defer src="/static/js/app.js"></script>
+</head>
+<body data-page="{% block page_key %}dashboard{% endblock %}">
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="/app/"><span class="brand-mark">SC</span><span><strong>SREE COMPUTERS</strong><small>Management System</small></span></a>
+      <nav class="nav">
+        <a href="/app/" data-nav="dashboard">▦ <span>Dashboard</span></a>
+        <div class="nav-label">CRM</div>
+        <a href="/app/leads/" data-nav="leads">◎ <span>Leads</span></a>
+        <a href="/app/customers/" data-nav="customers">♙ <span>Customers</span></a>
+        <div class="nav-label">Products & Inventory</div>
+        <a href="/app/products/" data-nav="products">▣ <span>Products</span></a>
+        <a href="/app/stock/" data-nav="stock">▤ <span>Stock & Serial Units</span></a>
+        <div class="nav-label">Suppliers & Purchasing</div>
+        <a href="/app/suppliers/" data-nav="suppliers">♧ <span>Suppliers</span></a>
+        <a href="/app/purchase-orders/" data-nav="purchase-orders">▤ <span>Purchase Orders</span></a>
+        <a href="/app/receipts/" data-nav="receipts">⇩ <span>Goods Receipts</span></a>
+        <div class="nav-label">Sales & Finance</div>
+        <a href="/app/quotations/" data-nav="quotations">▧ <span>Quotations</span></a>
+        <a href="/app/orders/" data-nav="orders">▧ <span>Sales Orders</span></a>
+        <a href="/app/invoices/" data-nav="invoices">▤ <span>Invoices</span></a>
+        <a href="/app/payments/" data-nav="payments">₹ <span>Payments</span></a>
+        <div class="nav-label">Insights & Administration</div>
+        <a href="/app/reports/" data-nav="reports">▥ <span>Reports</span></a>
+        <a href="/app/settings/" data-nav="settings">⚙ <span>Business Settings</span></a>
+      </nav>
+      <div class="sidebar-foot">Sree Computers · Internal workspace</div>
+    </aside>
+    <main class="main-area">
+      <header class="topbar"><button class="icon-btn mobile-only" id="menu-toggle" aria-label="Toggle menu">☰</button><div class="global-search">⌕ <input id="global-search" placeholder="Search customers, products, invoices…" aria-label="Search"></div><div class="top-actions"><span id="current-date"></span><span class="avatar" id="user-avatar">SC</span><span id="user-label">Signed out</span><button class="btn btn-ghost" id="logout-btn" hidden>Sign out</button></div></header>
+      <section class="page-content"><div id="app-alert" class="alert" hidden></div>{% block content %}<div id="page-root"></div>{% endblock %}</section>
+    </main>
+  </div>
+  <dialog id="record-dialog" class="dialog"><form method="dialog" id="record-form"><div class="dialog-head"><h2 id="dialog-title">New record</h2><button class="icon-btn" value="cancel" aria-label="Close">×</button></div><div id="dialog-fields" class="form-grid"></div><div class="dialog-actions"><button class="btn btn-outline" value="cancel">Cancel</button><button class="btn btn-primary" id="save-record" value="default">Save</button></div></form></dialog>
+</body></html>

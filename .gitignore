@@ -1,0 +1,41 @@
+.env
+*.pyc
+__pycache__/
+staticfiles/
+media/*
+!media/.gitkeep
+*.sqlite3
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Django generated files
+staticfiles/
+media/*
+!media/.gitkeep
+
+# Local databases
+*.sqlite3
+
+# Logs and test output
+*.log
+.coverage
+.pytest_cache/
+htmlcov/
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
