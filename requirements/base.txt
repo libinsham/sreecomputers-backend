@@ -6,3 +6,5 @@ django-environ>=0.12,<0.13
 django-filter>=25,<26
 psycopg[binary]>=3.2,<3.4
 reportlab>=4.2,<6
+Pillow>=10.0,<13
+qrcode[pil]>=7.4,<9

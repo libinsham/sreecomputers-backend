@@ -31,15 +31,48 @@ def reconcile_gstin_and_state(gstin, state_code):
 class CompanySettingsSerializer(serializers.ModelSerializer):
     state_name = serializers.SerializerMethodField()
     is_ready_for_billing = serializers.BooleanField(read_only=True)
+    logo = serializers.ImageField(required=False, allow_null=True)
+    logo_url = serializers.SerializerMethodField()
 
     class Meta:
         model = CompanySettings
         fields = ["legal_name", "trade_name", "gst_registered", "gstin", "state_code", "state_name", "address", "phone",
-                  "email", "payment_terms_days", "invoice_terms", "bank_details", "is_ready_for_billing", "updated_at"]
+                  "email", "payment_terms_days", "invoice_terms", "bank_details", "logo", "logo_url",
+                  "upi_id", "upi_payee_name", "is_ready_for_billing", "updated_at"]
         read_only_fields = ["updated_at"]
 
     def get_state_name(self, obj) -> str:
         return gst.STATES.get(obj.state_code, "")
+
+    def get_logo_url(self, obj) -> str:
+        if not obj.logo:
+            return ""
+        try:
+            url = obj.logo.url
+        except (ValueError, OSError):
+            return ""
+        request = self.context.get("request")
+        return request.build_absolute_uri(url) if request else url
+
+    def validate_logo(self, value):
+        if value is None:
+            return value
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("Company logo must be 5 MB or smaller.")
+        image_format = getattr(getattr(value, "image", None), "format", "")
+        if image_format not in {"PNG", "JPEG", "WEBP"}:
+            raise serializers.ValidationError("Upload a PNG, JPG or WEBP logo image.")
+        return value
+
+    def validate_upi_id(self, value):
+        value = (value or "").strip()
+        if not value:
+            return ""
+        # Standard UPI VPA shape, e.g. accounts@okaxis or 9876543210@ybl.
+        import re
+        if not re.fullmatch(r"[A-Za-z0-9._-]{2,100}@[A-Za-z0-9.-]{2,50}", value):
+            raise serializers.ValidationError("Enter a valid UPI ID, for example name@bank.")
+        return value
 
     def validate_gstin(self, value):
         return validate_gstin_field(value)

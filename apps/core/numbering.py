@@ -9,8 +9,21 @@ from django.utils import timezone
 
 from .models import NumberSequence
 
-INVOICE, QUOTATION, SALES_ORDER, CREDIT_NOTE, PAYMENT, REFUND, PURCHASE_ORDER, GOODS_RECEIPT = "invoice", "quotation", "sales_order", "credit_note", "payment", "refund", "purchase_order", "goods_receipt"
-PREFIXES = {INVOICE: "SC", QUOTATION: "QT", SALES_ORDER: "SO", CREDIT_NOTE: "CN", PAYMENT: "RC", REFUND: "RF", PURCHASE_ORDER: "PO", GOODS_RECEIPT: "GRN"}
+INVOICE, QUOTATION, SALES_ORDER, CREDIT_NOTE, PAYMENT, REFUND, PURCHASE_ORDER, GOODS_RECEIPT, PROFORMA_INVOICE = (
+    "invoice", "quotation", "sales_order", "credit_note", "payment", "refund",
+    "purchase_order", "goods_receipt", "proforma_invoice",
+)
+PREFIXES = {
+    INVOICE: "SC",
+    QUOTATION: "QT",
+    SALES_ORDER: "SO",
+    CREDIT_NOTE: "CN",
+    PAYMENT: "RC",
+    REFUND: "RF",
+    PURCHASE_ORDER: "PO",
+    GOODS_RECEIPT: "GRN",
+    PROFORMA_INVOICE: "PI",
+}
 
 
 def financial_year_start(day):

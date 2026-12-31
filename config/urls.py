@@ -1,3 +1,5 @@
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.http import JsonResponse
 from django.urls import include, path
@@ -46,3 +48,8 @@ urlpatterns = [
     path("app/payment-form/", RedirectView.as_view(url="/static/app/pages/payment-form.html", permanent=False), name="web-payment-form"),
     path("app/", RedirectView.as_view(url="/static/app/pages/dashboard.html", permanent=False), name="dashboard-home"),
 ]
+
+# Serve uploaded company logos locally during development. In production,
+# configure the web server to serve MEDIA_URL from MEDIA_ROOT.
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

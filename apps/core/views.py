@@ -1,6 +1,7 @@
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -16,23 +17,38 @@ class CompanySettingsView(APIView):
     """The supplier details printed on invoices. Read: Super Admin, Manager, Accounts / Stock. Change: Super Admin only."""
 
     permission_classes = [SettingsPermission]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     @extend_schema(responses=CompanySettingsSerializer)
     def get(self, request):
-        return Response(CompanySettingsSerializer(CompanySettings.load()).data)
+        return Response(CompanySettingsSerializer(CompanySettings.load(), context={"request": request}).data)
 
     @extend_schema(request=CompanySettingsSerializer, responses=CompanySettingsSerializer)
     def patch(self, request):
         current = CompanySettings.load()
-        before = {f: getattr(current, f) for f in CompanySettingsSerializer.Meta.fields if hasattr(current, f) and f not in
-                  ("state_name", "is_ready_for_billing", "updated_at")}
-        ser = CompanySettingsSerializer(current, data=request.data, partial=True)
+        fields = [f for f in CompanySettingsSerializer.Meta.fields if hasattr(current, f)
+                  and f not in ("state_name", "logo_url", "is_ready_for_billing", "updated_at")]
+        before = {}
+        for field in fields:
+            value = getattr(current, field)
+            before[field] = (getattr(value, "name", "") or "") if field == "logo" else value
+        ser = CompanySettingsSerializer(
+            current,
+            data=request.data,
+            partial=True,
+            context={"request": request},
+        )
         ser.is_valid(raise_exception=True)
         updated = ser.save()
-        changes = {f: {"from": v, "to": getattr(updated, f)} for f, v in before.items() if v != getattr(updated, f)}
+        changes = {}
+        for field, old_value in before.items():
+            value = getattr(updated, field)
+            new_value = (getattr(value, "name", "") or "") if field == "logo" else value
+            if old_value != new_value:
+                changes[field] = {"from": old_value, "to": new_value}
         audit.record(audit.SETTINGS_UPDATED, actor=request.user, target_type="CompanySettings", target_id="1",
                      request=request, changes=changes)
-        return Response(CompanySettingsSerializer(updated).data)
+        return Response(CompanySettingsSerializer(updated, context={"request": request}).data)
 
 
 class StatesView(APIView):
