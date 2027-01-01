@@ -140,6 +140,13 @@ def record_payment(*, customer_id, amount, method, payment_date, allocations, ac
 def cancel_invoice(*, invoice_id, reason, actor):
     invoice = Invoice.objects.select_for_update().get(pk=invoice_id)
     if invoice.status == Invoice.Status.CANCELLED: raise ValidationError("Invoice is already cancelled.")
+    # A draft has not reduced stock. Cancelling it must never create a stock return.
+    if invoice.status == Invoice.Status.DRAFT:
+        invoice.status = Invoice.Status.CANCELLED
+        invoice.cancellation_reason = reason
+        invoice.save(update_fields=["status", "cancellation_reason"])
+        audit.record(audit.INVOICE_CANCELLED, actor=actor, target=invoice, changes={"reason": reason, "draft": True})
+        return invoice
     if invoice.payment_allocations.exists() or invoice.credit_notes.exists():
         raise ValidationError("Invoices with payments or credit notes cannot be cancelled. Issue the appropriate reversal documents instead.")
     for line in invoice.lines.prefetch_related("stock_units").select_related("product"):

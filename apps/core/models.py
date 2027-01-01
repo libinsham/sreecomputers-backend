@@ -16,6 +16,12 @@ class CompanySettings(models.Model):
     payment_terms_days = models.PositiveSmallIntegerField(default=0, help_text="Default days from issue to due date")
     invoice_terms = models.TextField(blank=True)
     bank_details = models.TextField(blank=True)
+    # Uploaded once in Business Settings and reused on sales documents.
+    logo = models.ImageField(upload_to="company/logos/", blank=True, null=True)
+    # UPI details are optional. When configured, invoice PDFs include an
+    # invoice-specific UPI QR code containing that invoice's payable amount.
+    upi_id = models.CharField(max_length=100, blank=True)
+    upi_payee_name = models.CharField(max_length=100, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

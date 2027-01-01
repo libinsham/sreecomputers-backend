@@ -39,3 +39,18 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Python virtual environments
+.venv/
+.venv312/
+venv/
+# Database backups
+*.dump
+
+# Python cache
+__pycache__/
+*.py[cod]
+# Generated files
+apps/sales.zip
+openapi.yaml
+schema-test.yml
