@@ -349,9 +349,7 @@ class StockMovementViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class StockAdjustmentView(APIView):
-    """
-    Controlled quantity adjustments for non-serialized stock only.
-    """
+    """Manual stock adjustments for quantity-based and serialized products."""
 
     permission_classes = [InventoryPermission]
 
@@ -363,93 +361,149 @@ class StockAdjustmentView(APIView):
                 .select_for_update()
                 .get(pk=request.data.get("product"))
             )
-
-        except (
-            Product.DoesNotExist,
-            TypeError,
-            ValueError,
-        ):
-            raise ValidationError({
-                "product": "Select a valid product."
-            })
-
-        if product.serialized:
-            raise ValidationError({
-                "product": (
-                    "Serialized products must be adjusted "
-                    "unit by unit. Quantity-only adjustments "
-                    "are not allowed."
-                )
-            })
+        except (Product.DoesNotExist, TypeError, ValueError):
+            raise ValidationError({"product": "Select a valid product."})
 
         try:
             delta = int(request.data.get("quantity_delta"))
-
         except (TypeError, ValueError):
             raise ValidationError({
-                "quantity_delta": (
-                    "Enter a whole-number adjustment, "
-                    "positive or negative."
-                )
+                "quantity_delta": "Enter a whole-number adjustment, positive or negative."
             })
 
         if delta == 0:
-            raise ValidationError({
-                "quantity_delta": "Adjustment cannot be zero."
-            })
+            raise ValidationError({"quantity_delta": "Adjustment cannot be zero."})
 
-        reason = str(
-            request.data.get("reason", "")
-        ).strip()
-
+        reason = str(request.data.get("reason", "")).strip()
         if len(reason) < 5:
             raise ValidationError({
-                "reason": (
-                    "Provide an adjustment reason "
-                    "of at least 5 characters."
-                )
+                "reason": "Provide an adjustment reason of at least 5 characters."
             })
 
-        current = (
-            StockMovement.objects
-            .filter(
-                product=product,
-                stock_unit__isnull=True,
+        serials = request.data.get("serial_numbers", [])
+        if serials is None:
+            serials = []
+        if not isinstance(serials, list):
+            raise ValidationError({"serial_numbers": "Provide serial numbers as a list."})
+        serials = [str(value).strip().upper() for value in serials]
+
+        if product.serialized:
+            expected_count = abs(delta)
+            if len(serials) != expected_count or any(not value for value in serials):
+                raise ValidationError({
+                    "serial_numbers": f"Enter exactly {expected_count} serial number(s) for this product."
+                })
+            if len(set(serials)) != len(serials):
+                raise ValidationError({"serial_numbers": "Duplicate serial numbers were entered."})
+
+            if delta > 0:
+                if StockUnit.objects.filter(serial_number__in=serials).exists():
+                    raise ValidationError({
+                        "serial_numbers": "One or more serial numbers already exist in stock."
+                    })
+
+                created_units = [
+                    StockUnit.objects.create(
+                        product=product,
+                        serial_number=serial,
+                        purchase_cost=product.purchase_cost,
+                        status=StockUnit.Status.AVAILABLE,
+                    )
+                    for serial in serials
+                ]
+                movements = [
+                    StockMovement(
+                        product=product,
+                        stock_unit=unit,
+                        kind=StockMovement.Kind.ADJUSTMENT,
+                        quantity=1,
+                        reference_type="ManualAdjustment",
+                        notes=reason,
+                        created_by=request.user,
+                    )
+                    for unit in created_units
+                ]
+                StockMovement.objects.bulk_create(movements)
+            else:
+                units = list(
+                    StockUnit.objects.select_for_update().filter(
+                        product=product,
+                        serial_number__in=serials,
+                        status=StockUnit.Status.AVAILABLE,
+                    )
+                )
+                if len(units) != len(serials):
+                    found = {unit.serial_number for unit in units}
+                    missing = [serial for serial in serials if serial not in found]
+                    raise ValidationError({
+                        "serial_numbers": (
+                            "These serial numbers are not currently available for this product: "
+                            + ", ".join(missing)
+                        )
+                    })
+
+                StockUnit.objects.filter(pk__in=[unit.pk for unit in units]).update(
+                    status=StockUnit.Status.ADJUSTED_OUT
+                )
+                StockMovement.objects.bulk_create([
+                    StockMovement(
+                        product=product,
+                        stock_unit=unit,
+                        kind=StockMovement.Kind.ADJUSTMENT,
+                        quantity=-1,
+                        reference_type="ManualAdjustment",
+                        notes=reason,
+                        created_by=request.user,
+                    )
+                    for unit in units
+                ])
+        else:
+            if serials:
+                raise ValidationError({
+                    "serial_numbers": "Serial numbers are only accepted for serialized products."
+                })
+
+            current = (
+                StockMovement.objects
+                .filter(product=product, stock_unit__isnull=True)
+                .aggregate(total=Sum("quantity"))["total"]
+                or 0
             )
-            .aggregate(total=Sum("quantity"))["total"]
-            or 0
-        )
+            if current + delta < 0:
+                raise ValidationError({
+                    "quantity_delta": "Adjustment would make stock negative."
+                })
 
-        if current + delta < 0:
-            raise ValidationError({
-                "quantity_delta": (
-                    "Adjustment would make stock negative."
-                )
-            })
-
-        movement = StockMovement.objects.create(
-            product=product,
-            kind=StockMovement.Kind.ADJUSTMENT,
-            quantity=delta,
-            reference_type="ManualAdjustment",
-            reference_id="",
-            notes=reason,
-            created_by=request.user,
-        )
+            StockMovement.objects.create(
+                product=product,
+                kind=StockMovement.Kind.ADJUSTMENT,
+                quantity=delta,
+                reference_type="ManualAdjustment",
+                notes=reason,
+                created_by=request.user,
+            )
 
         audit.record(
             audit.STOCK_ADJUSTED,
             actor=request.user,
-            target=movement,
+            target=product,
             request=request,
             changes={
                 "product": product.sku,
                 "quantity_delta": delta,
+                "serial_numbers": serials,
                 "reason": reason,
             },
         )
 
         return Response(
-            StockMovementSerializer(movement).data,
+            {
+                "product": product.pk,
+                "quantity_delta": delta,
+                "serial_numbers": serials,
+                "reason": reason,
+                "detail": "Stock adjustment saved successfully.",
+            },
             status=status.HTTP_201_CREATED,
         )
+
