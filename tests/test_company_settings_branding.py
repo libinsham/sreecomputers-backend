@@ -38,6 +38,25 @@ class CompanyLogoAndUpiSettingsTests(TestCase):
         self.assertEqual(response.data["upi_payee_name"], "Sree Computers")
         self.assertTrue(response.data["logo_url"])
 
+    def test_upi_qr_image_can_be_uploaded_and_removed(self):
+        response = self.client.patch(
+            self.url,
+            {"upi_qr_code": self._png_upload()},
+            format="multipart",
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        settings = CompanySettings.load()
+        self.assertTrue(settings.upi_qr_code.name.startswith("company/upi/"))
+        self.assertTrue(response.data["upi_qr_code_url"])
+
+        response = self.client.patch(
+            self.url, {"upi_qr_code": None}, format="json"
+        )
+        self.assertEqual(response.status_code, 200, response.data)
+        settings.refresh_from_db()
+        self.assertFalse(settings.upi_qr_code)
+        self.assertEqual(response.data["upi_qr_code_url"], "")
+
     def test_invalid_upi_id_is_rejected(self):
         response = self.client.patch(
             self.url, {"upi_id": "not-a-vpa"}, format="json"

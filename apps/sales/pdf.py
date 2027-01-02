@@ -252,6 +252,42 @@ def _read_logo_upload(company_settings):
     return b""
 
 
+def _read_uploaded_image(company_settings, field_name):
+    """Read an optional image field and normalise it for ReportLab."""
+    try:
+        image_field = getattr(company_settings, field_name, None)
+        if not image_field:
+            return b""
+        if hasattr(image_field, "open") and hasattr(image_field, "read"):
+            try:
+                image_field.open("rb")
+                return _normalise_logo_bytes(image_field.read())
+            finally:
+                try:
+                    image_field.close()
+                except Exception:
+                    pass
+        image_path = Path(str(image_field))
+        if image_path.is_file():
+            return _normalise_logo_bytes(image_path.read_bytes())
+    except Exception:
+        return b""
+    return b""
+
+
+def _uploaded_upi_qr_flowable(company_settings):
+    """Return the merchant's uploaded static UPI QR image, if configured."""
+    raw = _read_uploaded_image(company_settings, "upi_qr_code")
+    if not raw:
+        return None
+    try:
+        image = RLImage(BytesIO(raw), width=22 * mm, height=22 * mm, kind="proportional")
+        image.hAlign = "CENTER"
+        return image
+    except Exception:
+        return None
+
+
 def _logo_flowable(regular, bold, company_settings=None):
     """Use the saved CompanySettings logo, then configured path, then red SC mark."""
     logo_bytes = _read_logo_upload(company_settings) if company_settings is not None else b""
@@ -673,7 +709,11 @@ def render_invoice_pdf(invoice):
         [_paragraph("TERMS &amp; CONDITIONS", styles["section"])],
         [_paragraph(_safe(terms_text), styles["small_dark"])],
     ], colWidths=[CONTENT_WIDTH / 3 - 10])
-    qr_flowable = _upi_qr_flowable(company_settings, company, invoice, bank_text)
+    # Prefer the merchant's uploaded Google Pay / UPI QR image. If none is
+    # uploaded, retain the existing invoice-amount-specific generated QR.
+    qr_flowable = _uploaded_upi_qr_flowable(company_settings)
+    if qr_flowable is None:
+        qr_flowable = _upi_qr_flowable(company_settings, company, invoice, bank_text)
     bank_width = CONTENT_WIDTH / 3 - 10
     if qr_flowable is not None:
         bank_copy_width = bank_width - 27 * mm

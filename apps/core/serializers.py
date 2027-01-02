@@ -33,12 +33,15 @@ class CompanySettingsSerializer(serializers.ModelSerializer):
     is_ready_for_billing = serializers.BooleanField(read_only=True)
     logo = serializers.ImageField(required=False, allow_null=True)
     logo_url = serializers.SerializerMethodField()
+    upi_qr_code = serializers.ImageField(required=False, allow_null=True)
+    upi_qr_code_url = serializers.SerializerMethodField()
 
     class Meta:
         model = CompanySettings
         fields = ["legal_name", "trade_name", "gst_registered", "gstin", "state_code", "state_name", "address", "phone",
                   "email", "payment_terms_days", "invoice_terms", "bank_details", "logo", "logo_url",
-                  "upi_id", "upi_payee_name", "is_ready_for_billing", "updated_at"]
+                  "upi_id", "upi_payee_name", "upi_qr_code", "upi_qr_code_url",
+                  "is_ready_for_billing", "updated_at"]
         read_only_fields = ["updated_at"]
 
     def get_state_name(self, obj) -> str:
@@ -62,6 +65,26 @@ class CompanySettingsSerializer(serializers.ModelSerializer):
         image_format = getattr(getattr(value, "image", None), "format", "")
         if image_format not in {"PNG", "JPEG", "WEBP"}:
             raise serializers.ValidationError("Upload a PNG, JPG or WEBP logo image.")
+        return value
+
+    def get_upi_qr_code_url(self, obj) -> str:
+        if not obj.upi_qr_code:
+            return ""
+        try:
+            url = obj.upi_qr_code.url
+        except (ValueError, OSError):
+            return ""
+        request = self.context.get("request")
+        return request.build_absolute_uri(url) if request else url
+
+    def validate_upi_qr_code(self, value):
+        if value is None:
+            return value
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("UPI QR code image must be 5 MB or smaller.")
+        image_format = getattr(getattr(value, "image", None), "format", "")
+        if image_format not in {"PNG", "JPEG", "WEBP"}:
+            raise serializers.ValidationError("Upload a PNG, JPG or WEBP QR code image.")
         return value
 
     def validate_upi_id(self, value):

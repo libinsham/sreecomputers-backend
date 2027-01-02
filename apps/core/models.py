@@ -22,6 +22,8 @@ class CompanySettings(models.Model):
     # invoice-specific UPI QR code containing that invoice's payable amount.
     upi_id = models.CharField(max_length=100, blank=True)
     upi_payee_name = models.CharField(max_length=100, blank=True)
+    # Existing merchant QR image (optional); printed on invoice PDFs when uploaded.
+    upi_qr_code = models.ImageField(upload_to="company/upi/", blank=True, null=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
