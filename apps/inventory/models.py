@@ -72,6 +72,7 @@ class StockUnit(models.Model):
         SOLD = "sold", "Sold"
         RETURNED = "returned", "Returned"
         DAMAGED = "damaged", "Damaged"
+        ADJUSTED_OUT = "adjusted_out", "Adjusted out"
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="units")
     serial_number = models.CharField(max_length=120, blank=True)
     supplier = models.ForeignKey(Supplier, null=True, blank=True, on_delete=models.SET_NULL)
